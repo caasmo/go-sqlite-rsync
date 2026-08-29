@@ -38,17 +38,32 @@ stats, err := sqlitersync.Replica(ctx, replica, "replica.db", nil)
 
 ## Examples
 
-The [restinpieces-backup-client](https://github.com/caasmo/restinpieces-backup-client) repo ships an always-on daemon for each role:
+The [restinpieces-backup](https://github.com/caasmo/restinpieces-backup) repo ships an always-on daemon for each role:
 
-- [`cmd/sqlite-rsync-server`](https://github.com/caasmo/restinpieces-backup-client/tree/master/cmd/sqlite-rsync-server) — the origin daemon: listens on loopback, serves the database each connection names via `Origin`.
-- [`cmd/sqlite-rsync-client`](https://github.com/caasmo/restinpieces-backup-client/tree/master/cmd/sqlite-rsync-client) — the replica daemon: dials the origin on a fixed interval and syncs via `Replica`, over SSH by default or directly with `-l`.
+- [`cmd/sqlite-rsync/origin/daemon`](https://github.com/caasmo/restinpieces-backup/tree/master/cmd/sqlite-rsync/origin/daemon) — the origin daemon: listens on loopback, serves the databases named in its TOML config via `Origin`.
+- [`cmd/sqlite-rsync/replica/daemon`](https://github.com/caasmo/restinpieces-backup/tree/master/cmd/sqlite-rsync/replica/daemon) — the replica daemon: dials the origin on a fixed interval and syncs via `Replica`, over SSH by default or directly with `-l`.
 
 ```bash
-# terminal 1 — origin: serve /tmp/origin.db on 127.0.0.1:9909
-RIP_BCK_ORIGIN_LISTEN_ADDR=127.0.0.1:9909 RIP_BCK_ORIGIN_FILE=/tmp/origin.db ./sqlite-rsync-server
+# build from the restinpieces-backup repo
+go build -o sqlite-rsync-origin ./cmd/sqlite-rsync/origin/daemon
+go build -o sqlite-rsync-client ./cmd/sqlite-rsync/replica/daemon
+
+# terminal 1 — origin: serve /tmp/origin.db on 127.0.0.1:54321
+# origin.toml:
+#   [backup.sqlite-rsync]
+#   listen_addr = "127.0.0.1:54321"
+#   [backup.sqlite-rsync.entries.db]
+#   source_path = "/tmp/origin.db"
+./sqlite-rsync-origin -config /tmp/origin.toml
 
 # terminal 2 — replica: sync into /tmp/replica/db.db
-RIP_BCK_REPLICA_LABEL=db RIP_BCK_REPLICA_DIR=/tmp/replica ./sqlite-rsync-client -l
+# replica.toml:
+#   origin_addr = "127.0.0.1:54321"
+#   sync_timeout = "15m"
+#   [entries.db]
+#   path = "/tmp/replica/db.db"
+#   frequency = "30s"
+./sqlite-rsync-client -config /tmp/replica.toml -l
 ```
 
 ## Porting notes

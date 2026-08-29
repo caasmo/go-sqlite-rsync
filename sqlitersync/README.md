@@ -34,6 +34,7 @@
   - [REPLICA_MSG](#replica_msg)
   - [REPLICA_CONFIG](#replica_config)
 - [Protocol version](#protocol-version)
+- [Compression](#compression)
 
 ## The metaphor
 
@@ -377,3 +378,16 @@ Version 1 is the plain form: the replica sends one hash per page, one after anot
 Version 2 adds grouping — the trick that keeps big databases cheap. The replica covers a whole range of pages with a single hash: it announces the range with `REPLICA_CONFIG`, and when a group fails, `ORIGIN_DETAIL` and `ORIGIN_READY` drive the subdivision dance down to single pages. Those three messages are the whole of version 2 — everything else is identical, and every message byte exists in both versions.
 
 The two versions get along because the older side always wins. If the origin announces a newer version than the replica knows, the replica interrupts with `REPLICA_BEGIN`, naming its own version. The origin says hello again at that level, and the sync runs entirely in the older language. A version 1 replica never groups, so the version 2 messages never appear — the dance is just the plain one.
+
+## Compression
+
+The protocol sends pages as-is, uncompressed. It is called rsync for the delta idea, not for compression.
+
+Why:
+
+- Typical case: the databases are almost identical, so the sync moves a few kilobytes. Nothing to compress.
+- Compression burns CPU on both ends, and the origin is the production database.
+- The reference tool is a self-contained 2000-line C program. Compression adds a dependency.
+- SQLite pages do not compress well.
+
+Compression belongs in the transport: SSH `-C`, or a zlib wrapper around the stream.
