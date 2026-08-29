@@ -103,7 +103,7 @@ Because it works on a live database file at page level, a sync can run while oth
 
 ## SQLite sync approaches compared
 
-Copying a live SQLite database is not a raw file copy. The WAL and `-shm` files change continuously, and a plain copy can tear pages from different transactions. The four SQLite-aware approaches below work through SQLite's own machinery, leaving WAL and `-shm` intact: the [SQLite Online Backup API](https://www.sqlite.org/backup.html), the [`VACUUM INTO` command](https://www.sqlite.org/lang_vacuum.html), [Litestream](https://litestream.io), and the [sqlite3_rsync protocol](https://sqlite.org/rsync.html). All assume WAL mode. The origin is the production database, so lock impact and CPU on it matter most: the Online Backup API, `VACUUM INTO` and sqlite3_rsync run on demand and produce a snapshot, while Litestream runs continuously for near-real-time replication.
+Copying a live SQLite database is not a raw file copy. The WAL and `-shm` files change continuously, and a plain copy can tear pages from different transactions. The four SQLite-aware approaches below work through SQLite's own machinery, leaving WAL and `-shm` intact: the [SQLite Online Backup API](https://www.sqlite.org/backup.html), the [`VACUUM INTO` command](https://www.sqlite.org/lang_vacuum.html), [Litestream](https://litestream.io), and the [sqlite3_rsync protocol](https://sqlite.org/rsync.html). The table below assumes WAL mode. The origin is the production database, so lock impact and CPU on it matter most: the Online Backup API, `VACUUM INTO` and sqlite3_rsync run on demand and produce a snapshot, while Litestream runs continuously for near-real-time replication.
 
 | Method | Locking | Origin CPU | Data transferred | Remote |
 |---|---|---|---|---|
