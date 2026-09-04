@@ -71,7 +71,7 @@ go build -o sqlite-rsync-client ./cmd/sqlite-rsync/replica/daemon
 
 All POSIX platforms (Linux, macOS, BSD, etc.) use per-process locks for SQLite, not per-handle locks. If you open the same database with two different SQLite driver implementations in the same process and close one of them, you can hit locking issues. 
 
-This library uses modernc.org/sqlite. Your app must use the same driver. In taht case the app pools and this library resolve to one modernc.org/sqlite lib, Go builds just one copy of it, so all pools share the same in-memory inode table. Closing an origin sync parks its handle when the other pools still hold locks, so the app keeps its OS lock.
+This library uses modernc.org/sqlite. Your app must use the same driver. In that case the app pools and this library pools both resolve to one modernc.org/sqlite lib, so all pools share the same in-memory inode table. Closing an origin sync parks its handle when the other pools still hold locks, so the app keeps its OS lock.
 
 A modernc.org/sqlite lib handle does not close the OS file right away. It first unlocks its own lock, then looks at the shared inode table to see if anyone else in this process still holds a lock. If yes, it parks its file handle instead of closing it, so the OS lock stays alive for the other handles:
 
@@ -86,7 +86,7 @@ _unixClose(file):
   leave(inode.lockMutex)
 ```
 
-That parking only works when all pools share one inode table, meaning one engine. With two separate engines each has its own table, the closer sees zero locks in its table and really closes, and POSIX then drops every lock of the process including the survivor's. The survivor still thinks it is locked, the OS says it is not: that is the disagreement.
+That parking only works when all pools share one inode table, meaning one engine. With two separate engines each has its own table, the closer sees zero locks in its table and really closes, and POSIX then drops every lock of the process including the survivor's. The survivor still thinks it is locked, the OS says it is not.
 
 ## Porting notes
 
