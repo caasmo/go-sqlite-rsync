@@ -16,6 +16,7 @@
 
 - [Usage](#usage)
 - [Examples](#examples)
+- [POSIX file locking](#posix-file-locking)
 - [Porting notes](#porting-notes)
 - [Differential Test](#differential-test)
 - [The sqlite3_rsync protocol](#the-sqlite3_rsync-protocol) (see also [sqlitersync/README.md](sqlitersync/README.md))
@@ -65,6 +66,27 @@ go build -o sqlite-rsync-client ./cmd/sqlite-rsync/replica/daemon
 #   frequency = "30s"
 ./sqlite-rsync-client -config /tmp/replica.toml -l
 ```
+
+## POSIX file locking
+
+All POSIX platforms (Linux, macOS, BSD, etc.) use per-process locks for SQLite, not per-handle locks. If you open the same database with two different SQLite driver implementations in the same process and close one of them, you can hit locking issues. 
+
+This library uses modernc.org/sqlite. Your app must use the same driver. In taht case the app pools and this library resolve to one modernc.org/sqlite lib, Go builds just one copy of it, so all pools share the same in-memory inode table. Closing an origin sync parks its handle when the other pools still hold locks, so the app keeps its OS lock.
+
+A modernc.org/sqlite lib handle does not close the OS file right away. It first unlocks its own lock, then looks at the shared inode table to see if anyone else in this process still holds a lock. If yes, it parks its file handle instead of closing it, so the OS lock stays alive for the other handles:
+
+```
+_unixClose(file):
+  _unixUnlock(file, NO_LOCK)  # drop my lock, decrement shared counts
+  enter(inode.lockMutex)
+  if inode.nLock != 0:        # someone else in same process still holds a lock
+    park file.fd in inode.unused  # do NOT close, OS lock stays
+  else:
+    close(file.fd)            # no one left, safe to close
+  leave(inode.lockMutex)
+```
+
+That parking only works when all pools share one inode table, meaning one engine. With two separate engines each has its own table, the closer sees zero locks in its table and really closes, and POSIX then drops every lock of the process including the survivor's. The survivor still thinks it is locked, the OS says it is not: that is the disagreement.
 
 ## Porting notes
 
